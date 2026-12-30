@@ -350,22 +350,46 @@
     if (!btn || !feedback) {
       return;
     }
+    let timerId = null;
     btn.addEventListener("click", async () => {
+      if (timerId) {
+        window.clearTimeout(timerId);
+      }
       try {
-        await navigator.clipboard.writeText("nirav.r@candidroot.com");
+        if (!navigator.clipboard || !navigator.clipboard.writeText) {
+          throw new Error("Clipboard API unavailable");
+        }
+        await Promise.race([
+          navigator.clipboard.writeText("nirav.r@candidroot.com"),
+          new Promise((_, reject) => {
+            window.setTimeout(() => reject(new Error("Clipboard timeout")), 1500);
+          }),
+        ]);
         feedback.textContent = "Copied nirav.r@candidroot.com to clipboard.";
       } catch {
-        feedback.textContent = "Email: nirav.r@candidroot.com";
+        feedback.textContent = "Email: nirav.r@candidroot.com (select to copy)";
       }
-      window.setTimeout(() => {
+      timerId = window.setTimeout(() => {
         feedback.textContent = "";
-      }, 3200);
+      }, 5000);
     });
   }
 
-  // Scroll reveal.
+  // Scroll reveal — never leave skipped anchor sections stuck at opacity: 0.
   function initReveal() {
-    const elements = document.querySelectorAll(".reveal");
+    const elements = Array.from(document.querySelectorAll(".reveal"));
+    const revealPassed = () => {
+      const vh = window.innerHeight || document.documentElement.clientHeight;
+      for (const el of elements) {
+        if (el.classList.contains("is-visible")) {
+          continue;
+        }
+        if (el.getBoundingClientRect().top < vh + 80) {
+          el.classList.add("is-visible");
+        }
+      }
+    };
+
     if (!("IntersectionObserver" in window)) {
       elements.forEach((el) => el.classList.add("is-visible"));
       return;
@@ -379,9 +403,18 @@
           }
         }
       },
-      { threshold: 0.12 }
+      { threshold: 0.08 }
     );
     elements.forEach((el) => observer.observe(el));
+
+    revealPassed();
+    window.addEventListener("scroll", revealPassed, { passive: true });
+    document.querySelectorAll('a[href^="#"]').forEach((anchor) => {
+      anchor.addEventListener("click", () => {
+        window.setTimeout(revealPassed, 350);
+        elements.forEach((el) => el.classList.add("is-visible"));
+      });
+    });
   }
 
   function initYear() {
